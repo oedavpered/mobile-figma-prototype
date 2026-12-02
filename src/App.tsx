@@ -1912,6 +1912,15 @@ export default function App() {
     })
   }
 
+  const addOffer = (id: string) => {
+    const wasCompleted = Boolean(getResearch()?.completedAt)
+    changeQuantity(id, 1)
+    const session = getResearch()
+    if (id === "offer-nuggets" && !wasCompleted && session?.task === "promo" && session.completedAt) {
+      window.setTimeout(openResearchPanel, 700)
+    }
+  }
+
   useEffect(() => {
     initAnalytics(114823280, "prototype_1")
     trackEvent("prototype_open")
@@ -1969,7 +1978,7 @@ export default function App() {
         {moderatorMode && <ResearchPanel reset={() => { setCart({}); setCartOpen(false); setSearchOpen(false); setQrOpen(false); setScreen("home") }} exit={() => setModeratorMode(false)} />}
         {screen === "home" && (
           <HomeScreen
-            addOffer={(id) => changeQuantity(id, 1)}
+            addOffer={addOffer}
             onOpenQr={() => {
               trackEvent("qr_open", { screen: "home" })
               researchStep("qr")
@@ -1979,7 +1988,7 @@ export default function App() {
         )}
         {screen === "offers" && (
           <OffersScreen
-            addOffer={(id) => changeQuantity(id, 1)}
+            addOffer={addOffer}
             onOpenQr={() => {
               trackEvent("qr_open", { screen: "offers" })
               researchStep("qr")
