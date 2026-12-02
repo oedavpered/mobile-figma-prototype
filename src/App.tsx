@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { initAnalytics, trackEvent } from "./analytics"
 
 const A = `${import.meta.env.BASE_URL}assets`
 
@@ -717,14 +718,18 @@ function OfferCard({
   onAddOffer: (id: string) => void
 }) {
   const [isOpen, setIsOpen] = useState(false)
+  const openOffer = () => {
+    trackEvent("offer_open", { offer_id: id })
+    setIsOpen(true)
+  }
 
   return (
     <>
       <article
         className="relative flex h-[200px] cursor-pointer overflow-hidden rounded-bl-lg rounded-br-2xl rounded-tl-lg rounded-tr-2xl bg-[#f9f9f9]"
-        onClick={() => setIsOpen(true)}
+        onClick={openOffer}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") setIsOpen(true)
+          if (event.key === "Enter" || event.key === " ") openOffer()
         }}
         role="button"
         tabIndex={0}
@@ -771,7 +776,10 @@ function OfferCard({
         <OfferBottomSheet
           image={image}
           napkin={napkin}
-          onAdd={() => onAddOffer(id)}
+          onAdd={() => {
+            trackEvent("offer_add", { offer_id: id })
+            onAddOffer(id)
+          }}
           onClose={() => setIsOpen(false)}
           price={price}
           title={title}
@@ -1147,6 +1155,7 @@ function SearchBottomSheet({
     : []
 
   const openProduct = (item: CatalogItem) => {
+    trackEvent("product_open", { product_id: item[0], source: "search" })
     setSelectedProduct(item)
     setProductQuantity(Math.max(1, cart[item[0]] ?? 1))
   }
@@ -1154,6 +1163,7 @@ function SearchBottomSheet({
   const addProduct = () => {
     if (!selectedProduct) return
     const id = selectedProduct[0]
+    trackEvent("product_add", { product_id: id, quantity: productQuantity, source: "search" })
     changeQuantity(id, productQuantity - (cart[id] ?? 0))
     setSelectedProduct(null)
   }
@@ -1247,7 +1257,10 @@ function SearchBottomSheet({
                       : "bg-[#f4f4f4] text-[#292929]"
                   }`}
                   key={id}
-                  onClick={() => setActiveCategory(id)}
+                  onClick={() => {
+                    trackEvent("search_category", { category_id: id })
+                    setActiveCategory(id)
+                  }}
                   type="button"
                 >
                   {title}
@@ -1701,6 +1714,7 @@ function MenuScreen({
   const [productQuantity, setProductQuantity] = useState(1)
 
   const openProduct = (item: CatalogItem) => {
+    trackEvent("product_open", { product_id: item[0], source: "menu" })
     setSelectedProduct(item)
     setProductQuantity(Math.max(1, cart[item[0]] ?? 1))
   }
@@ -1708,6 +1722,7 @@ function MenuScreen({
   const addProduct = () => {
     if (!selectedProduct) return
     const id = selectedProduct[0]
+    trackEvent("product_add", { product_id: id, quantity: productQuantity, source: "menu" })
     changeQuantity(id, productQuantity - (cart[id] ?? 0))
     setSelectedProduct(null)
   }
@@ -1793,6 +1808,7 @@ function MenuScreen({
                 if (!container || !target) return
 
                 setActiveSection(id)
+                trackEvent("menu_category", { category_id: id })
                 container.scrollTo({
                   top:
                     container.scrollTop +
@@ -1859,11 +1875,21 @@ export default function App() {
   )
 
   const changeQuantity = (id: string, delta: number) => {
-    setCart((current) => ({
-      ...current,
-      [id]: Math.max(0, (current[id] ?? 0) + delta),
-    }))
+    setCart((current) => {
+      const quantity = Math.max(0, (current[id] ?? 0) + delta)
+      trackEvent("cart_change", { product_id: id, delta, quantity })
+      return { ...current, [id]: quantity }
+    })
   }
+
+  useEffect(() => {
+    initAnalytics(114823280, "prototype_1")
+    trackEvent("prototype_open")
+  }, [])
+
+  useEffect(() => {
+    trackEvent("screen_view", { screen })
+  }, [screen])
 
   useEffect(() => {
     if (cartCount === 0) setCartOpen(false)
@@ -1912,31 +1938,46 @@ export default function App() {
         {screen === "home" && (
           <HomeScreen
             addOffer={(id) => changeQuantity(id, 1)}
-            onOpenQr={() => setQrOpen(true)}
+            onOpenQr={() => {
+              trackEvent("qr_open", { screen: "home" })
+              setQrOpen(true)
+            }}
           />
         )}
         {screen === "offers" && (
           <OffersScreen
             addOffer={(id) => changeQuantity(id, 1)}
-            onOpenQr={() => setQrOpen(true)}
+            onOpenQr={() => {
+              trackEvent("qr_open", { screen: "offers" })
+              setQrOpen(true)
+            }}
           />
         )}
         {screen === "menu" && (
           <MenuScreen
             cart={cart}
             changeQuantity={changeQuantity}
-            onOpenQr={() => setQrOpen(true)}
-            onOpenSearch={() => setSearchOpen(true)}
+            onOpenQr={() => {
+              trackEvent("qr_open", { screen: "menu" })
+              setQrOpen(true)
+            }}
+            onOpenSearch={() => {
+              trackEvent("search_open")
+              setSearchOpen(true)
+            }}
           />
         )}
 
-        {qrOpen && <QrBottomSheet onClose={() => setQrOpen(false)} />}
+        {qrOpen && <QrBottomSheet onClose={() => { trackEvent("qr_close"); setQrOpen(false) }} />}
 
         {cartCount > 0 && (
           <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-50 mx-auto flex w-full max-w-[720px] justify-end px-4 py-[3px]">
             <button
               className="pointer-events-auto flex h-fit w-fit items-center justify-center gap-x-1.5 gap-y-1 rounded-full bg-[#ff5f00] px-5 py-3 font-medium leading-4 text-white shadow-[0_0_5.8px_#ff5f00]"
-              onClick={() => setCartOpen(true)}
+              onClick={() => {
+                trackEvent("cart_open", { total: cartTotal, items: cartCount })
+                setCartOpen(true)
+              }}
               type="button"
             >
               <img alt="" src={icons.cartChip} />
@@ -1973,7 +2014,7 @@ export default function App() {
           <CartBottomSheet
             cart={cart}
             changeQuantity={changeQuantity}
-            onClose={() => setCartOpen(false)}
+            onClose={() => { trackEvent("cart_close"); setCartOpen(false) }}
             total={cartTotal}
           />
         )}
@@ -1981,7 +2022,7 @@ export default function App() {
           <SearchBottomSheet
             cart={cart}
             changeQuantity={changeQuantity}
-            onClose={() => setSearchOpen(false)}
+            onClose={() => { trackEvent("search_close"); setSearchOpen(false) }}
           />
         )}
       </div>
