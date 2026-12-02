@@ -2003,7 +2003,12 @@ export default function App() {
           />
         )}
 
-        {qrOpen && <QrBottomSheet onClose={() => { trackEvent("qr_close"); setQrOpen(false) }} />}
+        {qrOpen && <QrBottomSheet onClose={() => {
+          trackEvent("qr_close")
+          setQrOpen(false)
+          const session = getResearch()
+          if (session?.task === "loyalty" && session.completedAt) openResearchPanel()
+        }} />}
 
         {cartCount > 0 && (
           <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-50 mx-auto flex w-full max-w-[720px] justify-end px-4 py-[3px]">
