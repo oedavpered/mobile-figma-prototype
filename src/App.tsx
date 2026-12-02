@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { initAnalytics, trackEvent } from "./analytics"
 import { ResearchPanel } from "./ResearchPanel"
@@ -1526,11 +1526,13 @@ function CartBottomSheet({
   total,
   changeQuantity,
   onClose,
+  onResearchComplete,
 }: {
   cart: Record<string, number>
   total: number
   changeQuantity: (id: string, delta: number) => void
   onClose: () => void
+  onResearchComplete: () => void
 }) {
   const panelRef = useRef<HTMLElement>(null)
   const swipeStartY = useRef<number | null>(null)
@@ -1538,6 +1540,12 @@ function CartBottomSheet({
   useBodyScrollLock()
   const [orderComplete, setOrderComplete] = useState(false)
   const items = purchasableItems.filter(([id]) => (cart[id] ?? 0) > 0)
+
+  useEffect(() => {
+    if (!orderComplete || !getResearch()) return
+    const timer = window.setTimeout(onResearchComplete, 1800)
+    return () => window.clearTimeout(timer)
+  }, [orderComplete, onResearchComplete])
 
   return (
     <div className="sheet-overlay fixed inset-0 z-[110] flex items-end justify-center bg-black/40">
@@ -1698,10 +1706,10 @@ function CartBottomSheet({
             </p>
             <button
               className="mt-8 h-11 min-w-[180px] rounded-full bg-[#ee7203] px-6 text-[16px] text-white"
-              onClick={onClose}
+              onClick={getResearch() ? onResearchComplete : onClose}
               type="button"
             >
-              Готово
+              {getResearch() ? "Продолжить исследование" : "Готово"}
             </button>
           </div>
         )}
@@ -1882,6 +1890,10 @@ export default function App() {
   const [qrOpen, setQrOpen] = useState(false)
   const [loadProgress, setLoadProgress] = useState(0)
   const [isReady, setIsReady] = useState(false)
+  const openResearchPanel = useCallback(() => {
+    history.replaceState(null, "", `${location.pathname}?moderator=research`)
+    setModeratorMode(true)
+  }, [])
   const cartCount = Object.values(cart).reduce(
     (total, quantity) => total + quantity,
     0,
@@ -2038,6 +2050,7 @@ export default function App() {
             cart={cart}
             changeQuantity={changeQuantity}
             onClose={() => { trackEvent("cart_close"); setCartOpen(false) }}
+            onResearchComplete={openResearchPanel}
             total={cartTotal}
           />
         )}
